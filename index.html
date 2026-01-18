@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="black" />
+    <title>WebGIS - Sebaran Tempat Ibadah Bali</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      }
+
+      body {
+        background-color: #f0f2f5;
+        color: #333;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* HEADER */
+      .header {
+        background: linear-gradient(135deg, #1a5276 0%, #2e86c1 100%);
+        color: white;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      }
+
+      .header h1 {
+        margin: 0 0 8px 0;
+        font-size: 26px;
+        font-weight: 600;
+      }
+
+      .header p {
+        margin: 0;
+        font-size: 14px;
+        opacity: 0.9;
+        max-width: 800px;
+        margin: 0 auto;
+        line-height: 1.5;
+      }
+
+      /* MAIN CONTAINER */
+      .container {
+        display: flex;
+        height: calc(100vh - 110px);
+        gap: 0;
+      }
+
+      /* LEGENDA SIDEBAR */
+      .legend-sidebar {
+        width: 280px;
+        background: white;
+        padding: 20px;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.08);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .legend-title {
+        color: #2c3e50;
+        margin-bottom: 20px;
+        padding-bottom: 12px;
+        border-bottom: 3px solid #3498db;
+        text-align: center;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .legend-items {
+        flex: 1;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+        padding: 12px 15px;
+        border-radius: 8px;
+        border: 1px solid #eaeaea;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: #fafafa;
+      }
+
+      .legend-item:hover {
+        background: #f0f7ff;
+        border-color: #3498db;
+        transform: translateX(5px);
+      }
+
+      .legend-item.active {
+        background: #e3f2fd;
+        border-color: #2196f3;
+        box-shadow: 0 4px 12px rgba(33, 150, 243, 0.2);
+      }
+
+      .color-box {
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        margin-right: 15px;
+        border: 2px solid white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .legend-label {
+        font-weight: 600;
+        flex: 1;
+        font-size: 15px;
+        color: #444;
+      }
+
+      /* RESET BUTTON */
+      .reset-btn {
+        background: linear-gradient(to right, #e74c3c, #c0392b);
+        color: white;
+        border: none;
+        padding: 14px;
+        width: 100%;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 20px;
+        font-size: 15px;
+        transition: all 0.3s ease;
+        letter-spacing: 0.5px;
+      }
+
+      .reset-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(231, 76, 60, 0.3);
+      }
+
+      /* MAP AREA */
+      .map-area {
+        flex: 1;
+        position: relative;
+        background: #e9ecef;
+      }
+
+      #map {
+        height: 100%;
+        width: 100%;
+      }
+
+      /* SCALE CONTROL */
+      .scale-control {
+        position: absolute;
+        bottom: 70px;
+        left: 20px;
+        background: rgba(255, 255, 255, 0.95);
+        padding: 10px 15px;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        font-weight: 600;
+        border-left: 4px solid #27ae60;
+        z-index: 800;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+
+      .scale-label {
+        color: #555;
+      }
+
+      .scale-value {
+        color: #2c3e50;
+        font-weight: 700;
+        font-size: 15px;
+      }
+
+      /* COMPASS - SUPER GEDE */
+      .compass-container {
+        position: absolute;
+        top: 70px;
+        right: 140px; /* DIKASIH JARAK DARI LAYER CONTROL */
+        z-index: 800;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .compass {
+        width: 120px; /* SUPER GEDE */
+        height: 120px; /* SUPER GEDE */
+        background: transparent;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: default;
+        transition: transform 0.3s ease;
+        filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.2));
+      }
+
+      .compass img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      /* LAYER CONTROL - POSISI DIATAS COMPASS */
+      .leaflet-control-layers {
+        border-radius: 8px !important;
+        overflow: hidden !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+        margin-top: 70px !important; /* JAUH DARI ATAS */
+        margin-right: 20px !important; /* JAUH DARI KANAN */
+      }
+
+      .leaflet-control-layers-toggle {
+        width: 40px !important;
+        height: 40px !important;
+        border-radius: 6px !important;
+      }
+
+      /* COORDINATE FOOTER */
+      .coordinate-footer {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(26, 35, 126, 0.95);
+        color: white;
+        padding: 12px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 800;
+        border-top: 2px solid #3498db;
+      }
+
+      .coord-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .coord-icon {
+        background: rgba(255, 255, 255, 0.15);
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+      }
+
+      .coord-values {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .coord-label {
+        font-size: 11px;
+        opacity: 0.8;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 2px;
+      }
+
+      .coord-value {
+        font-family: "Consolas", "Monaco", monospace;
+        font-size: 14px;
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.1);
+        padding: 5px 10px;
+        border-radius: 5px;
+        min-width: 160px;
+      }
+
+      /* RESPONSIVE */
+      @media (max-width: 1024px) {
+        .container {
+          flex-direction: column;
+          height: auto;
+        }
+
+        .legend-sidebar {
+          width: 100%;
+          height: auto;
+          padding: 15px;
+        }
+
+        .legend-items {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 10px;
+        }
+
+        .coordinate-footer {
+          flex-direction: column;
+          gap: 10px;
+          padding: 10px;
+        }
+
+        .compass-container {
+          top: 50px;
+          right: 100px;
+        }
+
+        .compass {
+          width: 90px;
+          height: 90px;
+        }
+
+        .leaflet-control-layers {
+          margin-top: 50px !important;
+          margin-right: 15px !important;
+        }
+      }
+
+      @media (max-width: 768px) {
+        .header h1 {
+          font-size: 22px;
+        }
+
+        .compass-container {
+          right: 80px;
+        }
+
+        .compass {
+          width: 70px;
+          height: 70px;
+        }
+
+        .leaflet-control-layers {
+          margin-top: 40px !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- HEADER -->
+    <div class="header">
+      <h1>Peta Sebaran Tempat Ibadah Bali</h1>
+      <p>
+        WebGIS Interaktif untuk Visualisasi Persebaran Tempat Ibadah di Bali
+      </p>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+      <!-- LEGENDA SIDEBAR -->
+      <div class="legend-sidebar">
+        <div class="legend-title">LEGENDA PETA</div>
+        <div class="legend-items">
+          <div class="legend-item" data-district="Kota Denpasar">
+            <div class="color-box" style="background-color: #ff0000"></div>
+            <div class="legend-label">Kota Denpasar</div>
+          </div>
+
+          <div class="legend-item" data-district="Gianyar">
+            <div class="color-box" style="background-color: #5d5d5d"></div>
+            <div class="legend-label">Gianyar</div>
+          </div>
+
+          <div class="legend-item" data-district="Jembrana">
+            <div class="color-box" style="background-color: #ffb931"></div>
+            <div class="legend-label">Jembrana</div>
+          </div>
+
+          <div class="legend-item" data-district="Klungkung">
+            <div class="color-box" style="background-color: #022638"></div>
+            <div class="legend-label">Klungkung</div>
+          </div>
+
+          <div class="legend-item" data-district="Buleleng">
+            <div class="color-box" style="background-color: #ccdfe5"></div>
+            <div class="legend-label">Buleleng</div>
+          </div>
+
+          <div class="legend-item" data-district="Tabanan">
+            <div class="color-box" style="background-color: #f0cfff"></div>
+            <div class="legend-label">Tabanan</div>
+          </div>
+
+          <div class="legend-item" data-district="Karangasem">
+            <div class="color-box" style="background-color: #fffd6d"></div>
+            <div class="legend-label">Karangasem</div>
+          </div>
+
+          <div class="legend-item" data-district="Badung">
+            <div class="color-box" style="background-color: #afd8ae"></div>
+            <div class="legend-label">Badung</div>
+          </div>
+
+          <div class="legend-item" data-district="Bangli">
+            <div class="color-box" style="background-color: #ffbfe3"></div>
+            <div class="legend-label">Bangli</div>
+          </div>
+        </div>
+        <button class="reset-btn" id="resetButton">RESET PETA</button>
+      </div>
+
+      <!-- MAP AREA -->
+      <div class="map-area">
+        <!-- COMPASS SUPER GEDE -->
+        <div class="compass-container">
+          <div class="compass">
+            <!-- KOMPAS DARI FOLDER ASSETS KAMU - GEDE BANGET -->
+            <img src="assets/compass.png" alt="Kompas" id="compassImage" />
+          </div>
+        </div>
+
+        <!-- MAP -->
+        <div id="map"></div>
+
+        <!-- SCALE CONTROL -->
+        <div class="scale-control">
+          <span class="scale-label">Skala:</span>
+          <span class="scale-value" id="scaleValue">1:100,000</span>
+        </div>
+
+        <!-- COORDINATE FOOTER -->
+        <div class="coordinate-footer" id="coordinateFooter">
+          <div class="coord-item">
+            <div class="coord-icon">📍</div>
+            <div class="coord-values">
+              <div class="coord-label">Latitude</div>
+              <div class="coord-value" id="latValue">-8.370476296504792</div>
+            </div>
+          </div>
+
+          <div class="coord-item">
+            <div class="coord-icon">📍</div>
+            <div class="coord-values">
+              <div class="coord-label">Longitude</div>
+              <div class="coord-value" id="lngValue">115.16135046184259</div>
+            </div>
+          </div>
+
+          <div class="coord-item">
+            <div class="coord-icon">🔍</div>
+            <div class="coord-values">
+              <div class="coord-label">Zoom Level</div>
+              <div class="coord-value" id="zoomValue">10</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ========== INITIALIZE MAP ==========
+      var map = L.map("map", {
+        zoomControl: false,
+      }).setView([-8.370476296504792, 115.16135046184259], 10);
+
+      // Add zoom control
+      L.control
+        .zoom({
+          position: "bottomright",
+        })
+        .addTo(map);
+
+      // ========== BASEMAPS ==========
+      var openstreetmap = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 19,
+          attribution: "© Finesya Aura Nadifa - 24611004",
+        },
+      ).addTo(map);
+
+      var satellite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "© Finesya Aura Nadifa - 24611004",
+        },
+      );
+
+      var topography = L.tileLayer(
+        "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 17,
+          attribution: "© Finesya Aura Nadifa - 24611004",
+        },
+      );
+
+      // ========== LAYER CONTROL - POSISI TERPISAH ==========
+      L.control
+        .layers(
+          {
+            "🗺️ Peta Standar": openstreetmap,
+            "🛰️ Citra Satelit": satellite,
+            "⛰️ Topografi": topography,
+          },
+          {},
+          {
+            position: "topright",
+            collapsed: true,
+          },
+        )
+        .addTo(map);
+
+      // ========== GLOBAL VARIABLES ==========
+      var geoJsonLayer;
+      var selectedDistrictLayer = null;
+      var selectedDistrictName = null;
+
+      // ========== LOAD GEOJSON ==========
+      fetch("assets/Bali-Wilayah.geojson")
+        .then((res) => res.json())
+        .then((geojsonData) => {
+          console.log("✅ GeoJSON loaded successfully!");
+
+          // WARNA UNTUK TIAP KABUPATEN
+          var districtColors = {
+            "Kota Denpasar": "#FF0000",
+            Gianyar: "#5D5D5D",
+            Jembrana: "#FFB931",
+            Klungkung: "#022638",
+            Buleleng: "#CCDFE5",
+            Tabanan: "#f0cfff",
+            Karangasem: "#fffd6d",
+            Badung: "#afd8ae",
+            Bangli: "#ffbfe3",
+          };
+
+          // Function untuk cari nama kabupaten dari properties
+          function findDistrictName(properties) {
+            var possibleKeys = [
+              "name",
+              "NAME",
+              "nama_kab",
+              "kabupaten",
+              "KABUPATEN",
+              "kab_name",
+              "wilayah",
+              "WILAYAH",
+              "label",
+              "LABEL",
+            ];
+
+            for (var i = 0; i < possibleKeys.length; i++) {
+              var key = possibleKeys[i];
+              if (properties[key]) {
+                var name = properties[key].toString();
+
+                // Normalize nama
+                if (name.includes("DENPASAR") || name.includes("Denpasar"))
+                  return "Kota Denpasar";
+                if (name.includes("GIANYAR") || name.includes("Gianyar"))
+                  return "Gianyar";
+                if (name.includes("JEMBRANA") || name.includes("Jembrana"))
+                  return "Jembrana";
+                if (name.includes("KLUNGKUNG") || name.includes("Klungkung"))
+                  return "Klungkung";
+                if (name.includes("BULELENG") || name.includes("Buleleng"))
+                  return "Buleleng";
+                if (name.includes("TABANAN") || name.includes("Tabanan"))
+                  return "Tabanan";
+                if (name.includes("KARANGASEM") || name.includes("Karangasem"))
+                  return "Karangasem";
+                if (name.includes("BADUNG") || name.includes("Badung"))
+                  return "Badung";
+                if (name.includes("BANGLI") || name.includes("Bangli"))
+                  return "Bangli";
+
+                return name;
+              }
+            }
+
+            // Jika tidak ditemukan, coba semua properties
+            for (var key in properties) {
+              var value = properties[key].toString().toLowerCase();
+              if (value.includes("denpasar")) return "Kota Denpasar";
+              if (value.includes("gianyar")) return "Gianyar";
+              if (value.includes("jembrana")) return "Jembrana";
+              if (value.includes("klungkung")) return "Klungkung";
+              if (value.includes("buleleng")) return "Buleleng";
+              if (value.includes("tabanan")) return "Tabanan";
+              if (value.includes("karangasem")) return "Karangasem";
+              if (value.includes("badung")) return "Badung";
+              if (value.includes("bangli")) return "Bangli";
+            }
+
+            return "Unknown";
+          }
+
+          // Function untuk dapatkan warna
+          function getColor(districtName) {
+            return districtColors[districtName] || "#CCCCCC";
+          }
+
+          // Style function biasa
+          function normalStyle(feature) {
+            var districtName = findDistrictName(feature.properties);
+            var color = getColor(districtName);
+
+            return {
+              fillColor: color,
+              weight: 2,
+              opacity: 0.8,
+              color: "#333",
+              fillOpacity: 0.5,
+            };
+          }
+
+          // On each feature
+          function onEachFeature(feature, layer) {
+            var districtName = findDistrictName(feature.properties);
+
+            layer.bindPopup(`
+              <div style="padding: 12px; min-width: 200px;">
+                <h3 style="margin: 0 0 10px 0; color: ${getColor(districtName)}">
+                  ${districtName}
+                </h3>
+                <p>Bali</p>
+              </div>
+            `);
+
+            // Simpan nama district di layer
+            layer._districtName = districtName;
+
+            // Mouse events
+            layer.on("mouseover", function (e) {
+              if (this._districtName !== selectedDistrictName) {
+                this.setStyle({
+                  fillOpacity: 0.7,
+                  weight: 3,
+                  color: "#666",
+                });
+              }
+            });
+
+            layer.on("mouseout", function (e) {
+              if (this._districtName !== selectedDistrictName) {
+                this.setStyle(normalStyle(feature));
+              }
+            });
+
+            // Click event pada polygon
+            layer.on("click", function (e) {
+              var clickedDistrict = this._districtName;
+              highlightDistrict(clickedDistrict);
+              zoomToDistrict(clickedDistrict, true);
+            });
+          }
+
+          // Add to map
+          geoJsonLayer = L.geoJSON(geojsonData, {
+            style: normalStyle,
+            onEachFeature: onEachFeature,
+          }).addTo(map);
+
+          console.log("✅ GeoJSON added to map with colors!");
+        })
+        .catch((err) => {
+          console.error("❌ Error loading GeoJSON:", err);
+          showFallbackColors();
+        });
+
+      // ========== HIGHLIGHT DISTRICT FUNCTION ==========
+      function highlightDistrict(districtName) {
+        // Hapus highlight sebelumnya
+        if (selectedDistrictLayer) {
+          selectedDistrictLayer.setStyle({
+            fillColor: getColor(selectedDistrictName),
+            weight: 2,
+            opacity: 0.8,
+            color: "#333",
+            fillOpacity: 0.5,
+          });
+        }
+
+        // Update UI legend
+        document.querySelectorAll(".legend-item").forEach((item) => {
+          item.classList.remove("active");
+          if (item.getAttribute("data-district") === districtName) {
+            item.classList.add("active");
+          }
+        });
+
+        // Cari layer yang sesuai dan highlight
+        geoJsonLayer.eachLayer(function (layer) {
+          if (layer._districtName === districtName) {
+            layer.setStyle({
+              fillColor: getColor(districtName),
+              weight: 4, // LEBIH TEBAL
+              opacity: 1,
+              color: "#FF0000", // Outline merah
+              fillOpacity: 0.7,
+            });
+            selectedDistrictLayer = layer;
+            selectedDistrictName = districtName;
+          }
+        });
+      }
+
+      // ========== ZOOM TO DISTRICT (ZOOM PAS) ==========
+      function zoomToDistrict(districtName, smooth = true) {
+        // ZOOM LEVEL YANG PAS
+        var zoomLevels = {
+          "Kota Denpasar": 12,
+          Gianyar: 11,
+          Jembrana: 11,
+          Klungkung: 11,
+          Buleleng: 10.5,
+          Tabanan: 11,
+          Karangasem: 11,
+          Badung: 11,
+          Bangli: 11,
+        };
+
+        // PUSAT WILAYAH
+        var districtCenters = {
+          "Kota Denpasar": [-8.672840653591982, 115.22672014934754],
+          Gianyar: [-8.475819734399606, 115.283831945134],
+          Jembrana: [-8.290077129584084, 114.66775229927147],
+          Klungkung: [-8.634026195736425, 115.45900661695518],
+          Buleleng: [-8.126058803533503, 115.07821859591792],
+          Tabanan: [-8.538476049999995, 115.1243532182443],
+          Karangasem: [-8.368790092176292, 115.51223668875285],
+          Badung: [-8.521139863550523, 115.19775590039282],
+          Bangli: [-8.283706630700054, 115.3381274962077],
+        };
+
+        var zoom = zoomLevels[districtName] || 11;
+        var center = districtCenters[districtName] || [
+          -8.370476296504792, 115.16135046184259,
+        ];
+
+        if (smooth) {
+          // Zoom smooth dengan flyTo
+          map.flyTo(center, zoom, {
+            duration: 1,
+            easeLinearity: 0.25,
+          });
+        } else {
+          // Zoom langsung
+          map.setView(center, zoom);
+        }
+      }
+
+      // ========== Data Tempat Ibadah ==========
+      var masjidIcon = L.icon({
+        iconUrl: "assets/Masjid.png",
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+      });
+      var gerejaIcon = L.icon({
+        iconUrl: "assets/Gereja.png",
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+      });
+      var puraIcon = L.icon({
+        iconUrl: "assets/Pura.png",
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+      });
+      var viharaIcon = L.icon({
+        iconUrl: "assets/Vihara.png",
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+      });
+      var kelentengIcon = L.icon({
+        iconUrl: "assets/Kelenteng.png",
+        iconSize: [40, 40],
+        iconAnchor: [20, 40],
+        popupAnchor: [0, -40],
+      });
+
+      var tempatIbadahData = [
+        {
+          name: "Masjid Besar Al Hidayah",
+          lat: -8.277547592860865,
+          lng: 115.16491109999997,
+          address:
+            "Alamat: Bedugul, Candikuning, Kec. Baturiti, Kabupaten Tabanan, Bali 82191",
+          jenis: "Masjid",
+        },
+        {
+          name: "Masjid Agung Palapa",
+          lat: -8.818842882014835,
+          lng: 115.14066659815245,
+          address:
+            "Dreamland Bali Jalan Pecatu Indah Resort Pecatu Bali, Jl. Griya Alam Pecatu, Ungasan, Kec. Kuta Sel., Kabupaten Badung, Bali 80361",
+          jenis: "Masjid",
+        },
+        {
+          name: "Masjid Besar Misykatul Huda Bajera",
+          lat: -8.277547592860865,
+          lng: 115.02527941349389,
+          address:
+            "Jl. Rajawali No.22, Bajera, Kec. Selemadeg, Kabupaten Tabanan, Bali 82162",
+          jenis: "Masjid",
+        },
+        {
+          name: "Masjid Agung Al-A'la Gianyar",
+          lat: -8.538939405412004,
+          lng: 115.32558775398418,
+          address:
+            "Jl. Kesatrian No.16, Gianyar, Kec. Gianyar, Kabupaten Gianyar, Bali 80511",
+          jenis: "Masjid",
+        },
+        {
+          name: "Masjid Agung Sudirman",
+          lat: -8.665461412460004,
+          lng: 115.21944917006542,
+          address:
+            "Jl. Rajawali No.22, Bajera, Kec. Selemadeg, Kabupaten Tabanan, Bali 82162",
+          jenis: "Masjid",
+        },
+        {
+          name: "Gereja Katedral Denpasar",
+          lat: -8.673040082392287,
+          lng: 115.22985045090599,
+          address:
+            "Jl. Tukad Musi No.1, Sumerta Kelod, Kec. Denpasar Tim., Kota Denpasar, Bali 80234",
+          jenis: "Gereja",
+        },
+        {
+          name: "Gereja Katolik Paroki Hati Kudus Yesus, Palasari",
+          lat: -8.253068744213438,
+          lng: 114.53987947332052,
+          address:
+            " PGVQ+8G6, Jl. Dusun Palasari, Ekasari, Kec. Melaya, Kabupaten Jembrana, Bali 82252",
+          jenis: "Gereja",
+        },
+        {
+          name: "Gereja Katolik Paroki Santo Fransiskus Xaverius, Kuta",
+          lat: -8.73543266825756,
+          lng: 115.16786827516877,
+          address:
+            "Jl. Kartika Plaza No.107, Kuta, Kec. Kuta, Kabupaten Badung, Bali 80361",
+          jenis: "Gereja",
+        },
+        {
+          name: "Gereja Katolik Maria Bunda Segala Bangsa",
+          lat: -8.61453466183301,
+          lng: 115.16133244758274,
+          address:
+            "Jl. Raya Tuka No.23, Dalung, Kec. Kuta Utara, Kabupaten Badung, Bali 80351",
+          jenis: "Gereja",
+        },
+        {
+          name: "Pura Penataran Agung Lempuyang",
+          lat: -8.390257238436794,
+          lng: 115.63115523006532,
+          address:
+            "JJ5H+GQF, Jl. Pura Telaga Mas Lempuyang, Tri Buana, Kec. Abang, Kabupaten Karangasem, Bali 80852",
+          jenis: "Pura",
+        },
+        {
+          name: "Pura Ulun Danu Batur",
+          lat: -8.25393697587467,
+          lng: 115.33616832948451,
+          address:
+            "P8WP+6GW, Jl. Raya Kintamani, Batur Sel., Kec. Kintamani, Kabupaten Bangli, Bali 80652",
+          jenis: "Pura",
+        },
+        {
+          name: "Pura Ulun Danu Beratan Bedugul",
+          lat: -8.274219091275238,
+          lng: 115.16687264066873,
+          address: "Candikuning, Kec. Baturiti, Kabupaten Tabanan, Bali 82191",
+          jenis: "Pura",
+        },
+        {
+          name: "Pura Luhur Batukaru",
+          lat: -8.36913806470162,
+          lng: 115.10267762974686,
+          address:
+            "Jl. Penatahan - Wongayagede, Wongaya Gede, Kec. Penebel, Kabupaten Tabanan, Bali 85125",
+          jenis: "Pura",
+        },
+        {
+          name: "Pura Melanting",
+          lat: -8.159022766415617,
+          lng: 114.68166507071858,
+          address:
+            "RMQM+W2R, Seririt, Jl. Raya Gilimanuk, Banyupoh, Kec. Gerokgak, Kabupaten Buleleng, Bali 81155",
+          jenis: "Pura",
+        },
+        {
+          name: "Vihara Giri Manggala",
+          lat: -8.137368749139684,
+          lng: 115.13048444801036,
+          address:
+            "V46J+F33, Alasangker, Kec. Buleleng, Kabupaten Buleleng, Bali 81119",
+          jenis: "Vihara",
+        },
+        {
+          name: "Vihara Amurva Bhumi Blahbatuh",
+          lat: -8.565109799988216,
+          lng: 115.29277609501345,
+          address:
+            "Jl. Wisma Gajah Mada No.1, Blahbatuh, Kec. Blahbatuh, Kabupaten Gianyar, Bali 80581",
+          jenis: "Vihara",
+        },
+        {
+          name: "Vihara Dharma Giri",
+          lat: -8.316094881505581,
+          lng: 115.01788790535971,
+          address:
+            "Jl. Raya Pupuan, Pupuan, Kec. Pupuan, Kabupaten Tabanan, Bali 82163",
+          jenis: "Vihara",
+        },
+        {
+          name: "Brahmavihara Arama",
+          lat: -8.20965899019688,
+          lng: 114.97427066966591,
+          address:
+            "Banjar Dinas Tangeb, Banjar Tegeha, Kec. Banjar, Kabupaten Buleleng, Bali 81152",
+          jenis: "Vihara",
+        },
+        {
+          name: "Vihara Satya Dharma",
+          lat: -8.20965899019688,
+          lng: 115.21436064404789,
+          address:
+            "76H7+HQP, Jl. Raya Pelabuhan Benoa, Pedungan, Denpasar Selatan, Kota Denpasar, Bali",
+          jenis: "Vihara",
+        },
+        {
+          name: "Klenteng Cong Po Kong",
+          lat: -8.252472902782443,
+          lng: 115.33662513360373,
+          address:
+            "P8WP+6CR, Batur Sel., Kec. Kintamani, Kabupaten Bangli, Bali 80652",
+          jenis: "Kelenteng",
+        },
+        {
+          name: "Klenteng Zhong He Miao",
+          lat: -8.818700501801034,
+          lng: 115.14002872946227,
+          address:
+            "54JR+C2X, Jl. Griya Alam Pecatu, Ungasan, Kec. Kuta Sel., Kabupaten Badung, Bali 80361",
+          jenis: "Kelenteng",
+        },
+        {
+          name: "Kelenteng Ong Tay Jen Griya Kongco Dwipayana",
+          lat: -8.726349243902497,
+          lng: 115.18939715186404,
+          address:
+            "75FQ+9PW, JL. Bypass Simpang Siur, Denpasar, Pemogan, Denpasar Selatan, Denpasar City, Bali 80361",
+          jenis: "Kelenteng",
+        },
+        {
+          name: "Klenteng Klenteng Khong Cu Bio Denpasar",
+          lat: -8.649812771135347,
+          lng: 115.21436171912468,
+          address:
+            "Jl. Bisma No.5, Dauh Puri Kaja, Kec. Denpasar Utara, Kota Denpasar, Bali 80231",
+          jenis: "Kelenteng",
+        },
+        {
+          name: "Klenteng Tri Dharma Paq Kit Kiong",
+          lat: -8.705640341236055,
+          lng: 115.22579223630184,
+          address:
+            "Jl. Palapa XIV No.9, Sidakarya, Denpasar Selatan, Kota Denpasar, Bali 80224",
+          jenis: "Kelenteng",
+        },
+      ];
+
+      var tempatIbadahLayer = L.layerGroup();
+
+      tempatIbadahData.forEach(function (tempat) {
+        var icon = null;
+        if (tempat.jenis === "Masjid") {
+          icon = masjidIcon;
+        } else if (tempat.jenis === "Gereja") {
+          icon = gerejaIcon;
+        } else if (tempat.jenis === "Pura") {
+          icon = puraIcon;
+        } else if (tempat.jenis === "Vihara") {
+          icon = viharaIcon;
+        } else if (tempat.jenis === "Kelenteng") {
+          icon = kelentengIcon;
+        }
+        var marker = L.marker([tempat.lat, tempat.lng], { icon: icon });
+        marker.bindPopup(`
+        <div style="padding: 10px;">
+        <h3 style="margin: 0; color: #2c3e50;">${tempat.name}</h3>
+        <p><strong>📍 Alamat:</strong> ${tempat.address}</p>
+        </div>
+      `);
+        tempatIbadahLayer.addLayer(marker);
+      });
+
+      tempatIbadahLayer.addTo(map);
+
+      // ========== FALLBACK JIKA GEOJSON GAGAL ==========
+      function showFallbackColors() {
+        console.log("Showing fallback colored areas...");
+        var fallbackLayer = L.layerGroup().addTo(map);
+        var colors = {
+          "Kota Denpasar": "#FF0000",
+          Gianyar: "#5D5D5D",
+          Jembrana: "#FFB931",
+          Klungkung: "#022638",
+          Buleleng: "#CCDFE5",
+          Tabanan: "#f0cfff",
+          Karangasem: "#fffd6d",
+          Badung: "#afd8ae",
+          Bangli: "#ffbfe3",
+        };
+
+        for (var district in colors) {
+          var latlngs = getDistrictBounds(district);
+          var polygon = L.polygon(latlngs, {
+            fillColor: colors[district],
+            fillOpacity: 0.6,
+            color: "#333",
+            weight: 2,
+          })
+            .bindPopup(`<b>${district}</b>`)
+            .addTo(map);
+
+          // Simpan nama district
+          polygon._districtName = district;
+
+          // Add click event
+          polygon.on("click", function (e) {
+            var districtName = this._districtName;
+            highlightDistrict(districtName);
+            zoomToDistrict(districtName, true);
+          });
+        }
+      }
+
+      function getColor(districtName) {
+        var colors = {
+          "Kota Denpasar": "#FF0000",
+          Gianyar: "#5D5D5D",
+          Jembrana: "#FFB931",
+          Klungkung: "#022638",
+          Buleleng: "#CCDFE5",
+          Tabanan: "#f0cfff",
+          Karangasem: "#fffd6d",
+          Badung: "#afd8ae",
+          Bangli: "#ffbfe3",
+        };
+        return colors[districtName] || "#CCCCCC";
+      }
+
+      function getDistrictBounds(district) {
+        var bounds = {
+          "Kota Denpasar": [
+            [-8.66, 115.21],
+            [-8.66, 115.22],
+            [-8.67, 115.22],
+            [-8.67, 115.21],
+          ],
+          Gianyar: [
+            [-8.47, 115.28],
+            [-8.47, 115.3],
+            [-8.47, 115.45],
+            [-8.47, 115.45],
+          ],
+          Jembrana: [
+            [-8.290077129584084, 114.66775229927147],
+            [-8.29, 114.68],
+            [-8.3, 114.68],
+            [-8.3, 114.66],
+          ],
+          Klungkung: [
+            [-8.63, 115.45],
+            [-8.63, 115.5],
+            [-8.65, 115.5],
+            [-8.65, 115.45],
+          ],
+          Buleleng: [
+            [-8.12, 115.45],
+            [-8.12, 115.1],
+            [-8.2, 115.1],
+            [-8.2, 115.45],
+          ],
+          Tabanan: [
+            [-8.53, 115.12],
+            [-8.53, 115.2],
+            [-8.6, 115.2],
+            [-8.6, 115.12],
+          ],
+          Karangasem: [
+            [-8.36, 115.51],
+            [-8.36, 115.65],
+            [-8.45, 115.65],
+            [-8.45, 115.51],
+          ],
+          Badung: [
+            [-8.52, 115.19],
+            [-8.52, 115.3],
+            [-8.6, 115.3],
+            [-8.6, 115.19],
+          ],
+          Bangli: [
+            [-8.283706630700054, 115.3381274962077],
+            [-8.283706630700054, 115.4],
+            [-8.35, 115.4],
+            [-8.35, 115.33],
+          ],
+        };
+        return (
+          bounds[district] || [
+            [-8.37, 115.16],
+            [-8.37, 115.17],
+            [-8.38, 115.17],
+            [-8.38, 115.16],
+          ]
+        );
+      }
+
+      // ========== OTHER FUNCTIONS ==========
+      function updateScale() {
+        var zoom = map.getZoom();
+        var scales = {
+          8: "1:2,000,000",
+          9: "1:1,000,000",
+          10: "1:500,000",
+          11: "1:250,000",
+          12: "1:100,000",
+          13: "1:50,000",
+          14: "1:25,000",
+          15: "1:10,000",
+          16: "1:5,000",
+          17: "1:2,500",
+        };
+        document.getElementById("scaleValue").textContent =
+          scales[zoom] || "1:100,000";
+      }
+
+      map.on("zoomend", updateScale);
+      updateScale();
+
+      // ========== LEGEND CLICK EVENTS ==========
+      document.querySelectorAll(".legend-item").forEach(function (item) {
+        item.addEventListener("click", function () {
+          var districtName = this.getAttribute("data-district");
+
+          // Highlight district
+          highlightDistrict(districtName);
+
+          // Zoom dengan level yang pas
+          zoomToDistrict(districtName, true);
+        });
+      });
+
+      // ========== RESET BUTTON ==========
+      document
+        .getElementById("resetButton")
+        .addEventListener("click", function () {
+          // Reset map view
+          map.setView([-8.34123872237964, 114.93842416407996], 10);
+
+          // Hapus highlight
+          if (selectedDistrictLayer) {
+            selectedDistrictLayer.setStyle({
+              fillColor: getColor(selectedDistrictName),
+              weight: 2,
+              opacity: 0.8,
+              color: "#333",
+              fillOpacity: 0.5,
+            });
+            selectedDistrictLayer = null;
+            selectedDistrictName = null;
+          }
+
+          // Reset legend UI
+          document.querySelectorAll(".legend-item").forEach((item) => {
+            item.classList.remove("active");
+          });
+
+          // Button feedback
+          var originalText = this.textContent;
+          this.textContent = "✓ Peta Direset";
+          this.style.background = "linear-gradient(to right, #27ae60, #219653)";
+
+          setTimeout(() => {
+            this.textContent = originalText;
+            this.style.background =
+              "linear-gradient(to right, #e74c3c, #c0392b)";
+          }, 1500);
+        });
+
+      // ========== COORDINATE TRACKING ==========
+      function updateCoordinates(e) {
+        var lat = e.latlng
+          ? e.latlng.lat.toFixed(6)
+          : map.getCenter().lat.toFixed(6);
+        var lng = e.latlng
+          ? e.latlng.lng.toFixed(6)
+          : map.getCenter().lng.toFixed(6);
+        var zoom = map.getZoom();
+
+        document.getElementById("latValue").textContent = lat + "°";
+        document.getElementById("lngValue").textContent = lng + "°";
+        document.getElementById("zoomValue").textContent = zoom;
+      }
+
+      map.on("mousemove", updateCoordinates);
+      map.on("move", function () {
+        updateCoordinates({ latlng: map.getCenter() });
+      });
+      map.on("zoomend", function () {
+        updateCoordinates({ latlng: map.getCenter() });
+      });
+
+      // Initial coordinate update
+      updateCoordinates({ latlng: map.getCenter() });
+    </script>
+  </body>
+</html>
